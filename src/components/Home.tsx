@@ -4,6 +4,33 @@ import { Clock, Truck, Shield, Wrench, Zap, Package } from 'lucide-react';
 import { Search } from 'lucide-react';
 
 export default function Home() {
+  const categorias = [
+    { 
+      icon: Zap, 
+      name: 'Sistema Eléctrico', 
+      count: '150+ productos',
+      slug: 'sistema-electrico'
+    },
+    { 
+      icon: Package, 
+      name: 'Motor', 
+      count: '200+ productos',
+      slug: 'motor'
+    },
+    { 
+      icon: Wrench, 
+      name: 'Transmisión', 
+      count: '120+ productos',
+      slug: 'transmision'
+    },
+    { 
+      icon: Shield, 
+      name: 'Frenos', 
+      count: '90+ productos',
+      slug: 'frenos'
+    },
+  ];
+
   return (
     <main className="min-h-screen bg-gradient-to-br from-gray-900 via-red-950 to-black text-white">
       {/* Hero Section */}
@@ -99,14 +126,10 @@ export default function Home() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {[
-              { icon: Zap, name: 'Sistema Eléctrico', count: '150+ productos' },
-              { icon: Package, name: 'Motor', count: '200+ productos' },
-              { icon: Wrench, name: 'Transmisión', count: '120+ productos' },
-              { icon: Shield, name: 'Frenos', count: '90+ productos' },
-            ].map((category, index) => (
-              <div 
+            {categorias.map((category, index) => (
+              <Link
                 key={index}
+                href={`/categorias/${category.slug}`}
                 className="group relative bg-gradient-to-br from-gray-800/50 to-gray-900/50 p-8 rounded-2xl border border-gray-700/50 hover:border-red-500/50 transition-all cursor-pointer overflow-hidden"
               >
                 <div className="absolute inset-0 bg-gradient-to-br from-red-600/0 to-red-600/0 group-hover:from-red-600/10 group-hover:to-transparent transition-all duration-300"></div>
@@ -115,7 +138,7 @@ export default function Home() {
                   <h3 className="text-xl font-bold mb-2">{category.name}</h3>
                   <p className="text-gray-400 text-sm">{category.count}</p>
                 </div>
-              </div>
+              </Link>
             ))}
           </div>
         </div>
@@ -130,17 +153,17 @@ export default function Home() {
           </p>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <div className="bg-white/5 rounded-2xl p-6 border border-white/10">
-              <Wrench className="w-8 h-8 text-red-500 mb-3" />
+              <Wrench className="w-8 h-8 text-red-500 mb-3 mx-auto" />
               <h3 className="font-semibold mb-1">Experiencia</h3>
               <p className="text-gray-400 text-sm">Más de 10 años atendiendo el mercado de repuestos.</p>
             </div>
             <div className="bg-white/5 rounded-2xl p-6 border border-white/10">
-              <Shield className="w-8 h-8 text-red-500 mb-3" />
+              <Shield className="w-8 h-8 text-red-500 mb-3 mx-auto" />
               <h3 className="font-semibold mb-1">Calidad</h3>
               <p className="text-gray-400 text-sm">Productos originales y compatibles certificados.</p>
             </div>
             <div className="bg-white/5 rounded-2xl p-6 border border-white/10">
-              <Truck className="w-8 h-8 text-red-500 mb-3" />
+              <Truck className="w-8 h-8 text-red-500 mb-3 mx-auto" />
               <h3 className="font-semibold mb-1">Cobertura</h3>
               <p className="text-gray-400 text-sm">Entregas en 24–48h a todo el país.</p>
             </div>
@@ -182,17 +205,17 @@ export default function Home() {
             <div>
               <h4 className="font-bold mb-4">Productos</h4>
               <ul className="space-y-2 text-gray-400 text-sm">
-                <li><Link href="/productos" className="hover:text-red-400 transition-colors">Motor</Link></li>
-                <li><Link href="/productos" className="hover:text-red-400 transition-colors">Transmisión</Link></li>
-                <li><Link href="/productos" className="hover:text-red-400 transition-colors">Frenos</Link></li>
-                <li><Link href="/productos" className="hover:text-red-400 transition-colors">Suspensión</Link></li>
+                <li><Link href="/categorias/motor" className="hover:text-red-400 transition-colors">Motor</Link></li>
+                <li><Link href="/categorias/transmision" className="hover:text-red-400 transition-colors">Transmisión</Link></li>
+                <li><Link href="/categorias/frenos" className="hover:text-red-400 transition-colors">Frenos</Link></li>
+                <li><Link href="/categorias/suspension" className="hover:text-red-400 transition-colors">Suspensión</Link></li>
               </ul>
             </div>
 
             <div>
               <h4 className="font-bold mb-4">Compañía</h4>
               <ul className="space-y-2 text-gray-400 text-sm">
-                <li><Link href="/" className="hover:text-red-400 transition-colors">Sobre Nosotros</Link></li>
+                <li><Link href="/#nosotros" className="hover:text-red-400 transition-colors">Sobre Nosotros</Link></li>
                 <li><Link href="/" className="hover:text-red-400 transition-colors">Contacto</Link></li>
                 <li><Link href="/" className="hover:text-red-400 transition-colors">Blog</Link></li>
                 <li><Link href="/" className="hover:text-red-400 transition-colors">Carreras</Link></li>

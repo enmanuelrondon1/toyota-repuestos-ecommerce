@@ -1,77 +1,19 @@
+//src/lib/supabase.ts
 import { createClient } from '@supabase/supabase-js';
+import { Database } from './database.types';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey);
-
-// ==================== TIPOS DE DATOS ====================
-
-export interface Producto {
-  id: number;
-  nombre: string;
-  codigo: string;
-  categoria: string;
-  precio: number;
-  stock: number;
-  imagen: string | null;
-  descripcion: string | null;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface Categoria {
-  id: number;
-  nombre: string;
-  descripcion: string | null;
-  created_at: string;
-}
-
-export interface Orden {
-  id: number;
-  user_id: string;
-  total: number;
-  estado: string;
-  cliente_nombre: string | null;
-  cliente_email: string | null;
-  cliente_telefono: string | null;
-  direccion_envio: string | null;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface OrdenItem {
-  id: number;
-  orden_id: number;
-  producto_id: number;
-  cantidad: number;
-  precio_unitario: number;
-  subtotal: number;
-  created_at: string;
-}
-
-export interface Profile {
-  id: string;
-  nombre: string;
-  email: string;
-  avatar_url: string | null;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface CarritoItem {
-  id: number;
-  user_id: string;
-  producto_id: number;
-  cantidad: number;
-  created_at: string;
-  updated_at: string;
-  producto?: Producto;
-}
+export const supabase = createClient<Database>(supabaseUrl, supabaseAnonKey);
 
 // ==================== FUNCIONES DE AUTENTICACIÓN ====================
 
-export async function registrarUsuario(email: string, password: string, nombre: string) {
+export async function registrarUsuario(
+  email: string,
+  password: string,
+  nombre: string
+) {
   // Registrar en Auth
   const { data: authData, error: authError } = await supabase.auth.signUp({
     email,
@@ -87,13 +29,11 @@ export async function registrarUsuario(email: string, password: string, nombre: 
 
   // Crear perfil
   if (authData.user) {
-    const { error: profileError } = await supabase
-      .from('profiles')
-      .insert({
-        id: authData.user.id,
-        nombre,
-        email
-      });
+    const { error: profileError } = await supabase.from('profiles').insert({
+      id: authData.user.id,
+      nombre,
+      email, // Usar el email del parámetro de la función
+    });
 
     if (profileError) throw profileError;
   }
@@ -108,6 +48,12 @@ export async function loginUsuario(email: string, password: string) {
   });
 
   if (error) throw error;
+  
+  // Después del login, recargar la página para que el servidor obtenga las cookies
+  if (typeof window !== 'undefined') {
+    window.location.href = '/admin/dashboard';
+  }
+  
   return data;
 }
 
@@ -124,6 +70,24 @@ export async function obtenerUsuarioActual() {
 export async function obtenerSesion() {
   const { data: { session } } = await supabase.auth.getSession();
   return session;
+}
+
+export async function obtenerPerfilUsuario() {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return null;
+
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('*')
+    .eq('id', user.id)
+    .single();
+
+  if (error) {
+    console.error('Error obteniendo perfil:', error);
+    return null;
+  }
+
+  return data;
 }
 
 // ==================== FUNCIONES DEL CARRITO ====================
@@ -145,7 +109,8 @@ export async function agregarAlCarritoDB(
         onConflict: 'user_id,producto_id'
       }
     )
-    .select();
+    .select()
+    .single();
 
   if (error) throw error;
   return data;
@@ -157,13 +122,13 @@ export async function obtenerCarrito(userId: string) {
     .select(
       `
       *,
-      producto:productos(*)
+      productos(*)
       `
     )
     .eq('user_id', userId);
 
   if (error) throw error;
-  return data as (CarritoItem & { producto: Producto })[];
+  return data;
 }
 
 export async function actualizarCantidadCarrito(
@@ -180,7 +145,8 @@ export async function actualizarCantidadCarrito(
     .update({ cantidad })
     .eq('user_id', userId)
     .eq('producto_id', productoId)
-    .select();
+    .select()
+    .single();
 
   if (error) throw error;
   return data;

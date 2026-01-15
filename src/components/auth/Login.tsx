@@ -1,11 +1,11 @@
-//src/components/auth/Login.tsx
 'use client';
 
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Wrench, Mail, Lock, Eye, EyeOff, AlertCircle, Loader } from 'lucide-react';
-import { loginUsuario, supabase } from '@/lib/supabase';
+import { supabase } from '@/lib/supabase';
+import { getURL } from '@/lib/helpers';
 
 export default function Login() {
   const router = useRouter();
@@ -31,15 +31,40 @@ export default function Login() {
       }
 
       // Intentar login con Supabase
-      const { session } = await loginUsuario(formData.email, formData.password);
+      const { data, error: loginError } = await supabase.auth.signInWithPassword({
+        email: formData.email,
+        password: formData.password
+      });
 
-      if (session) {
-        // Guardar token en cookie para el middleware
-        document.cookie = `sb-access-token=${session.access_token}; path=/; max-age=${60 * 60 * 24 * 7}; SameSite=Lax`;
-        document.cookie = `sb-refresh-token=${session.refresh_token}; path=/; max-age=${60 * 60 * 24 * 7}; SameSite=Lax`;
+      if (loginError) throw loginError;
+
+      if (data.session) {
+        console.log('Login exitoso, sesión creada');
         
-        // Redirigir al inicio
-        router.push('/');
+        // Verificar el perfil del usuario
+        const { data: profile } = await supabase
+          .from('profiles')
+          .select('role')
+          .eq('id', data.user.id)
+          .single();
+
+        console.log('Perfil del usuario:', profile);
+
+        // Esperar un momento para que las cookies se establezcan
+        await new Promise(resolve => setTimeout(resolve, 200));
+
+        // Verificar si hay una URL de redirección
+        const searchParams = new URLSearchParams(window.location.search);
+        const redirectUrl = searchParams.get('redirect');
+
+        // Redirigir según el rol y URL de redirección
+        if (redirectUrl) {
+          window.location.href = redirectUrl;
+        } else if (profile?.role === 'admin') {
+          window.location.href = '/admin/dashboard';
+        } else {
+          window.location.href = '/';
+        }
       }
     } catch (err: any) {
       console.error('Error de login:', err);
@@ -52,7 +77,6 @@ export default function Login() {
       } else {
         setError('Error al iniciar sesión. Intenta de nuevo más tarde.');
       }
-    } finally {
       setLoading(false);
     }
   };
@@ -64,25 +88,13 @@ export default function Login() {
     });
   };
 
-  const handleLoginGoogle = async () => {
-    try {
-      setLoading(true);
-      setError('');
-
-      const { data, error } = await supabase.auth.signInWithOAuth({
-        provider: 'google',
-        options: {
-          redirectTo: `${window.location.origin}/auth/callback`
-        }
-      });
-
-      if (error) throw error;
-    } catch (err: any) {
-      console.error('Error Google login:', err);
-      setError('Error al iniciar sesión con Google');
-    } finally {
-      setLoading(false);
-    }
+  const handleGoogleLogin = async () => {
+    await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo: `${getURL()}auth/callback`,
+      },
+    });
   };
 
   return (
@@ -202,7 +214,7 @@ export default function Login() {
             {/* Google Login */}
             <button
               type="button"
-              onClick={handleLoginGoogle}
+              onClick={handleGoogleLogin}
               disabled={loading}
               className="w-full py-3 bg-white text-gray-900 rounded-lg font-semibold hover:bg-gray-100 transition-all border border-white/20 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
             >

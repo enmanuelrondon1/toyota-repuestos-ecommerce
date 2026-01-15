@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Wrench, Mail, Lock, Eye, EyeOff, User, AlertCircle, CheckCircle, Loader } from 'lucide-react';
 import { registrarUsuario, supabase } from '@/lib/supabase';
+import { getURL } from '@/lib/helpers';
 
 export default function Registro() {
   const router = useRouter();
@@ -20,6 +21,15 @@ export default function Registro() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(false);
+
+  const handleGoogleLogin = async () => {
+    await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo: `${getURL()}auth/callback`,
+      },
+    });
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -88,27 +98,6 @@ export default function Registro() {
       ...formData,
       [e.target.name]: e.target.value
     });
-  };
-
-  const handleSignupGoogle = async () => {
-    try {
-      setLoading(true);
-      setError('');
-
-      const { data, error } = await supabase.auth.signInWithOAuth({
-        provider: 'google',
-        options: {
-          redirectTo: `${window.location.origin}/auth/callback`
-        }
-      });
-
-      if (error) throw error;
-    } catch (err: any) {
-      console.error('Error Google signup:', err);
-      setError('Error al registrarse con Google');
-    } finally {
-      setLoading(false);
-    }
   };
 
   return (
@@ -289,7 +278,7 @@ export default function Registro() {
             {/* Google Signup */}
             <button
               type="button"
-              onClick={handleSignupGoogle}
+              onClick={handleGoogleLogin}
               disabled={loading}
               className="w-full py-3 bg-white text-gray-900 rounded-lg font-semibold hover:bg-gray-100 transition-all border border-white/20 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
             >

@@ -3,14 +3,16 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Search, ShoppingCart, User, Wrench, LogOut } from 'lucide-react';
+import { Search, ShoppingCart, User, Wrench, LogOut, ChevronDown, Menu, X, Shield } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { useCarrito } from '@/context/CarritoContext';
-import { supabase, obtenerUsuarioActual, logoutUsuario } from '@/lib/supabase';
+import { supabase, obtenerPerfilUsuario, logoutUsuario } from '@/lib/supabase';
 
+// La interfaz ahora usa 'role'
 interface Usuario {
   id: string;
   email: string;
+  role?: string;
 }
 
 export default function Navbar() {
@@ -19,22 +21,22 @@ export default function Navbar() {
   const [usuario, setUsuario] = useState<Usuario | null>(null);
   const [loading, setLoading] = useState(true);
   const [abrirMenu, setAbrirMenu] = useState(false);
+  const [menuMovil, setMenuMovil] = useState(false);
+  const [categoriasAbierto, setCategoriasAbierto] = useState(false);
 
-  // Verificar usuario actual
+  const categorias = [
+    { nombre: 'Motor', slug: 'motor' },
+    { nombre: 'Frenos', slug: 'frenos' },
+    { nombre: 'Sistema Eléctrico', slug: 'sistema-electrico' },
+    { nombre: 'Transmisión', slug: 'transmision' },
+    { nombre: 'Suspensión', slug: 'suspension' },
+  ];
+
   useEffect(() => {
     verificarUsuario();
 
-    // Suscribirse a cambios de autenticación
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
-      if (session?.user) {
-        setUsuario({
-          id: session.user.id,
-          email: session.user.email || ''
-        });
-      } else {
-        setUsuario(null);
-      }
-      setLoading(false);
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      verificarUsuario();
     });
 
     return () => subscription?.unsubscribe();
@@ -42,15 +44,11 @@ export default function Navbar() {
 
   const verificarUsuario = async () => {
     try {
-      const usuarioActual = await obtenerUsuarioActual();
-      if (usuarioActual) {
-        setUsuario({
-          id: usuarioActual.id,
-          email: usuarioActual.email || ''
-        });
-      }
+      const perfil = await obtenerPerfilUsuario();
+      setUsuario(perfil as Usuario | null);
     } catch (error) {
       console.error('Error verificando usuario:', error);
+      setUsuario(null);
     } finally {
       setLoading(false);
     }
@@ -60,7 +58,6 @@ export default function Navbar() {
     try {
       await logoutUsuario();
       
-      // Eliminar cookies
       document.cookie = 'sb-access-token=; path=/; max-age=0';
       document.cookie = 'sb-refresh-token=; path=/; max-age=0';
       
@@ -91,9 +88,32 @@ export default function Navbar() {
             <Link href="/productos" className="text-white hover:text-red-400 transition-colors">
               Productos
             </Link>
-            <Link href="/#categorias" className="text-white hover:text-red-400 transition-colors">
-              Categorías
-            </Link>
+            
+            <div 
+              className="relative"
+              onMouseEnter={() => setCategoriasAbierto(true)}
+              onMouseLeave={() => setCategoriasAbierto(false)}
+            >
+              <button className="text-white hover:text-red-400 transition-colors flex items-center gap-1">
+                Categorías
+                <ChevronDown className="w-4 h-4" />
+              </button>
+              
+              {categoriasAbierto && (
+                <div className="absolute top-full left-0 mt-2 w-56 bg-gray-900/95 backdrop-blur-lg border border-gray-700 rounded-lg shadow-xl overflow-hidden">
+                  {categorias.map((categoria) => (
+                    <Link
+                      key={categoria.slug}
+                      href={`/categorias/${categoria.slug}`}
+                      className="block px-4 py-3 text-white hover:bg-red-600/20 hover:text-red-400 transition-colors border-b border-gray-800 last:border-0"
+                    >
+                      {categoria.nombre}
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
+
             <Link href="/#nosotros" className="text-white hover:text-red-400 transition-colors">
               Nosotros
             </Link>
@@ -105,7 +125,6 @@ export default function Navbar() {
               <Search className="w-5 h-5" />
             </button>
 
-            {/* Carrito */}
             <Link href="/carrito" className="p-2 text-white hover:bg-red-900/20 rounded-lg transition-colors relative">
               <ShoppingCart className="w-5 h-5" />
               {cantidadTotal > 0 && (
@@ -115,9 +134,8 @@ export default function Navbar() {
               )}
             </Link>
 
-            {/* Usuario / Menu */}
             {!loading && (
-              <div className="relative">
+              <div className="relative hidden md:block">
                 <button
                   onClick={() => setAbrirMenu(!abrirMenu)}
                   className="p-2 text-white hover:bg-red-900/20 rounded-lg transition-colors"
@@ -125,7 +143,6 @@ export default function Navbar() {
                   <User className="w-5 h-5" />
                 </button>
 
-                {/* Menu desplegable */}
                 {abrirMenu && (
                   <div className="absolute right-0 mt-2 w-48 bg-gray-900 border border-gray-700 rounded-lg shadow-xl overflow-hidden z-50">
                     {usuario ? (
@@ -148,6 +165,17 @@ export default function Navbar() {
                         >
                           Mis Órdenes
                         </Link>
+                        {/* El chequeo ahora usa 'role' */}
+                        {usuario.role === 'admin' && (
+                          <Link
+                            href="/admin/dashboard"
+                            className="flex items-center gap-2 px-4 py-3 hover:bg-red-600/20 transition-colors text-white"
+                            onClick={() => setAbrirMenu(false)}
+                          >
+                            <Shield className="w-4 h-4" />
+                            Administración
+                          </Link>
+                        )}
                         <button
                           onClick={handleLogout}
                           className="w-full text-left px-4 py-3 hover:bg-red-600/20 transition-colors text-red-400 flex items-center gap-2 border-t border-gray-700"
@@ -178,8 +206,118 @@ export default function Navbar() {
                 )}
               </div>
             )}
+
+            <button
+              onClick={() => setMenuMovil(!menuMovil)}
+              className="md:hidden p-2 text-white hover:bg-red-900/20 rounded-lg transition-colors"
+            >
+              {menuMovil ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+            </button>
           </div>
         </div>
+
+        {menuMovil && (
+          <div className="md:hidden py-4 border-t border-gray-700">
+            <div className="flex flex-col space-y-2">
+              <Link
+                href="/productos"
+                className="px-4 py-2 text-white hover:bg-red-900/20 rounded-lg transition-colors"
+                onClick={() => setMenuMovil(false)}
+              >
+                Productos
+              </Link>
+
+              <div className="px-4 py-2">
+                <p className="text-sm font-semibold text-gray-400 mb-2">Categorías</p>
+                <div className="flex flex-col space-y-1 pl-2">
+                  {categorias.map((categoria) => (
+                    <Link
+                      key={categoria.slug}
+                      href={`/categorias/${categoria.slug}`}
+                      className="py-2 text-white hover:text-red-400 transition-colors"
+                      onClick={() => setMenuMovil(false)}
+                    >
+                      {categoria.nombre}
+                    </Link>
+                  ))}
+                </div>
+              </div>
+
+              <Link
+                href="/#nosotros"
+                className="px-4 py-2 text-white hover:bg-red-900/20 rounded-lg transition-colors"
+                onClick={() => setMenuMovil(false)}
+              >
+                Nosotros
+              </Link>
+
+              {!loading && (
+                <>
+                  {usuario ? (
+                    <>
+                      <div className="px-4 py-3 border-t border-gray-700">
+                        <p className="text-sm text-gray-400">Conectado como:</p>
+                        <p className="text-white font-semibold truncate">{usuario.email}</p>
+                      </div>
+                      <Link
+                        href="/perfil"
+                        className="px-4 py-2 text-white hover:bg-red-900/20 rounded-lg transition-colors"
+                        onClick={() => setMenuMovil(false)}
+                      >
+                        Mi Perfil
+                      </Link>
+                      <Link
+                        href="/ordenes"
+                        className="px-4 py-2 text-white hover:bg-red-900/20 rounded-lg transition-colors"
+                        onClick={() => setMenuMovil(false)}
+                      >
+                        Mis Órdenes
+                      </Link>
+                      {/* El chequeo ahora usa 'role' */}
+                      {usuario.role === 'admin' && (
+                        <Link
+                          href="/admin/dashboard"
+                          className="flex items-center gap-2 px-4 py-2 text-white hover:bg-red-900/20 rounded-lg transition-colors"
+                          onClick={() => setMenuMovil(false)}
+                        >
+                          <Shield className="w-4 h-4" />
+                          Administración
+                        </Link>
+                      )}
+                      <button
+                        onClick={() => {
+                          handleLogout();
+                          setMenuMovil(false);
+                        }}
+                        className="w-full text-left px-4 py-2 text-red-400 hover:bg-red-900/20 rounded-lg transition-colors flex items-center gap-2"
+                      >
+                        <LogOut className="w-4 h-4" />
+                        Cerrar Sesión
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <Link
+                        href="/auth/login"
+                        className="px-4 py-2 text-white hover:bg-red-900/20 rounded-lg transition-colors border-t border-gray-700"
+                        onClick={() => setMenuMovil(false)}
+                      >
+                        Iniciar Sesión
+                      </Link>
+                      <Link
+                        href="/auth/registro"
+                        className="px-4 py-2 text-white hover:bg-red-900/20 rounded-lg transition-colors"
+                        onClick={() => setMenuMovil(false)}
+                      >
+                        Registrarse
+                      </Link>
+                    </>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+        )}
       </div>
     </nav>
   );

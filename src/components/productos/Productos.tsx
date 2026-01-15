@@ -4,8 +4,11 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { Search, ShoppingCart, User, Filter, X, Plus, Minus } from 'lucide-react';
-import { supabase, Producto } from '@/lib/supabase';
+import { supabase } from '@/lib/supabase';
 import { useCarrito } from '@/context/CarritoContext';
+import { Database } from '@/lib/database.types';
+
+type Producto = Database['public']['Tables']['productos']['Row'];
 
 const categorias = ['Todos', 'Motor', 'Frenos', 'Sistema Eléctrico', 'Transmisión', 'Suspensión'];
 
@@ -175,61 +178,62 @@ export default function Productos() {
         {/* Grid de productos */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
           {productosFiltrados.map(producto => (
-            <div
-              key={producto.id}
-              className="bg-gradient-to-br from-gray-800/50 to-gray-900/50 rounded-xl border border-gray-700/50 hover:border-red-500/50 transition-all overflow-hidden group"
-            >
-              {/* Imagen */}
-              <div className="relative h-48 overflow-hidden bg-gray-800">
-                <img
-                  src={producto.imagen || 'https://images.unsplash.com/photo-1486262715619-67b85e0b08d3?w=400'}
-                  alt={producto.nombre}
-                  className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300"
-                />
-                <div className="absolute top-2 right-2 bg-red-600 px-2 py-1 rounded text-xs font-bold">
-                  Stock: {producto.stock}
-                </div>
-              </div>
-
-              {/* Contenido */}
-              <div className="p-4 space-y-3">
-                <div>
-                  <h3 className="font-bold text-lg mb-1 line-clamp-2">{producto.nombre}</h3>
-                  <p className="text-sm text-gray-400">{producto.codigo}</p>
-                </div>
-
-                <div className="flex items-center justify-between">
-                  <span className="text-sm text-gray-400">{producto.categoria}</span>
-                  <span className="text-2xl font-bold text-red-500">${producto.precio}</span>
-                </div>
-
-                {/* Botones de carrito */}
-                {getCantidadEnCarrito(producto.id) > 0 ? (
-                  <div className="flex items-center justify-between bg-red-600/20 border border-red-500 rounded-lg p-2">
-                    <button
-                      onClick={() => handleQuitar(producto.id)}
-                      className="p-1 hover:bg-red-600 rounded transition-colors"
-                    >
-                      <Minus className="w-4 h-4" />
-                    </button>
-                    <span className="font-bold">{getCantidadEnCarrito(producto.id)}</span>
-                    <button
-                      onClick={() => handleIncrement(producto)}
-                      className="p-1 hover:bg-red-600 rounded transition-colors"
-                    >
-                      <Plus className="w-4 h-4" />
-                    </button>
+            <Link href={`/productos/${producto.id}`} key={producto.id}>
+              <div
+                className="bg-gradient-to-br from-gray-800/50 to-gray-900/50 rounded-xl border border-gray-700/50 hover:border-red-500/50 transition-all overflow-hidden group h-full flex flex-col"
+              >
+                {/* Imagen */}
+                <div className="relative h-48 overflow-hidden bg-gray-800">
+                  <img
+                    src={producto.imagen || 'https://images.unsplash.com/photo-1486262715619-67b85e0b08d3?w=400'}
+                    alt={producto.nombre}
+                    className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300"
+                  />
+                  <div className="absolute top-2 right-2 bg-red-600 px-2 py-1 rounded text-xs font-bold">
+                    Stock: {producto.stock}
                   </div>
-                ) : (
-                  <button
-                    onClick={() => handleAgregar(producto)}
-                    className="w-full py-3 bg-gradient-to-r from-red-600 to-red-700 rounded-lg font-semibold hover:from-red-700 hover:to-red-800 transition-all transform hover:scale-105"
-                  >
-                    Agregar al Carrito
-                  </button>
-                )}
+                </div>
+
+                {/* Contenido */}
+                <div className="p-4 space-y-3 flex flex-col flex-grow">
+                  <div className="flex-grow">
+                    <h3 className="font-bold text-lg mb-1 line-clamp-2">{producto.nombre}</h3>
+                    <p className="text-sm text-gray-400">{producto.codigo}</p>
+                  </div>
+
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm text-gray-400">{producto.categoria}</span>
+                    <span className="text-2xl font-bold text-red-500">${producto.precio}</span>
+                  </div>
+
+                  {/* Botones de carrito */}
+                  {getCantidadEnCarrito(producto.id) > 0 ? (
+                    <div className="flex items-center justify-between bg-red-600/20 border border-red-500 rounded-lg p-2 mt-auto">
+                      <button
+                        onClick={(e) => { e.preventDefault(); handleQuitar(producto.id); }}
+                        className="p-1 hover:bg-red-600 rounded transition-colors"
+                      >
+                        <Minus className="w-4 h-4" />
+                      </button>
+                      <span className="font-bold">{getCantidadEnCarrito(producto.id)}</span>
+                      <button
+                        onClick={(e) => { e.preventDefault(); handleIncrement(producto); }}
+                        className="p-1 hover:bg-red-600 rounded transition-colors"
+                      >
+                        <Plus className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      onClick={(e) => { e.preventDefault(); handleAgregar(producto); }}
+                      className="w-full py-3 bg-gradient-to-r from-red-600 to-red-700 rounded-lg font-semibold hover:from-red-700 hover:to-red-800 transition-all transform hover:scale-105 mt-auto"
+                    >
+                      Agregar al Carrito
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
+            </Link>
           ))}
         </div>
 

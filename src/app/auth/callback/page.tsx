@@ -29,10 +29,13 @@ export default function CallbackPage() {
             .single();
 
           if (!profileData) {
+            if (!session.user.email) {
+              throw new Error("El email del usuario no está disponible en la sesión.");
+            }
             // Crear perfil si no existe
             await supabase.from('profiles').insert({
               id: session.user.id,
-              nombre: session.user.user_metadata?.full_name || '',
+              nombre: session.user.user_metadata?.full_name || session.user.email.split('@')[0] || 'Usuario',
               email: session.user.email
             });
           }

@@ -3,7 +3,6 @@
 
 import React, { createContext, useContext, useState, useEffect } from "react";
 import {
-  Producto,
   obtenerUsuarioActual,
   obtenerCarrito,
   agregarAlCarritoDB,
@@ -13,6 +12,9 @@ import {
 } from "@/lib/supabase";
 import { supabase } from "@/lib/supabase";
 import { toast } from "sonner";
+import { Database } from "@/lib/database.types";
+
+type Producto = Database['public']['Tables']['productos']['Row'];
 
 interface ItemCarrito {
   producto: Producto;
@@ -75,11 +77,16 @@ export function CarritoProvider({ children }: { children: React.ReactNode }) {
   const cargarCarrito = async (userId: string) => {
     try {
       const carritoData = await obtenerCarrito(userId);
-      const itemsFormateados = carritoData.map((item) => ({
-        producto: item.producto,
-        cantidad: item.cantidad,
-      }));
-      setItems(itemsFormateados);
+      if (carritoData) {
+        const itemsFormateados = carritoData
+          .map((item) => ({
+            producto: item.productos, // Corregido: usar item.productos
+            cantidad: item.cantidad,
+          }))
+          // Filtra items cuyo producto ya no existe
+          .filter((item): item is ItemCarrito => !!item.producto);
+        setItems(itemsFormateados);
+      }
     } catch (error) {
       console.error("Error cargando carrito:", error);
       setItems([]);
