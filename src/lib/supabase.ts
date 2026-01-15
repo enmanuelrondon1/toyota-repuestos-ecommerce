@@ -14,7 +14,6 @@ export async function registrarUsuario(
   password: string,
   nombre: string
 ) {
-  // Registrar en Auth
   const { data: authData, error: authError } = await supabase.auth.signUp({
     email,
     password,
@@ -27,12 +26,11 @@ export async function registrarUsuario(
 
   if (authError) throw authError;
 
-  // Crear perfil
   if (authData.user) {
     const { error: profileError } = await supabase.from('profiles').insert({
       id: authData.user.id,
       nombre,
-      email, // Usar el email del parámetro de la función
+      email,
     });
 
     if (profileError) throw profileError;
@@ -49,7 +47,6 @@ export async function loginUsuario(email: string, password: string) {
 
   if (error) throw error;
   
-  // Después del login, recargar la página para que el servidor obtenga las cookies
   if (typeof window !== 'undefined') {
     window.location.href = '/admin/dashboard';
   }
@@ -169,4 +166,67 @@ export async function limpiarCarritoDB(userId: string) {
     .eq('user_id', userId);
 
   if (error) throw error;
+}
+
+// ==================== FUNCIONES DE FAVORITOS ====================
+
+export async function agregarAFavoritosDB(
+  userId: string,
+  productoId: number
+) {
+  const { data, error } = await supabase
+    .from('favoritos')
+    .insert({
+      user_id: userId,
+      producto_id: productoId
+    })
+    .select()
+    .single();
+
+  if (error) {
+    // Si ya existe, no es un error
+    if (error.code === '23505') {
+      return null;
+    }
+    throw error;
+  }
+  return data;
+}
+
+export async function eliminarDeFavoritosDB(userId: string, productoId: number) {
+  const { error } = await supabase
+    .from('favoritos')
+    .delete()
+    .eq('user_id', userId)
+    .eq('producto_id', productoId);
+
+  if (error) throw error;
+}
+
+export async function obtenerFavoritos(userId: string) {
+  const { data, error } = await supabase
+    .from('favoritos')
+    .select(
+      `
+      *,
+      productos(*)
+      `
+    )
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false });
+
+  if (error) throw error;
+  return data;
+}
+
+export async function verificarEsFavorito(userId: string, productoId: number) {
+  const { data, error } = await supabase
+    .from('favoritos')
+    .select('id')
+    .eq('user_id', userId)
+    .eq('producto_id', productoId)
+    .maybeSingle();
+
+  if (error) throw error;
+  return !!data;
 }

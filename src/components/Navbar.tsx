@@ -3,12 +3,12 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Search, ShoppingCart, User, Wrench, LogOut, ChevronDown, Menu, X, Shield } from 'lucide-react';
+import { Search, ShoppingCart, User, Wrench, LogOut, ChevronDown, Menu, X, Shield, Heart } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { useCarrito } from '@/context/CarritoContext';
+import { useFavoritos } from '@/context/FavoritosContext';
 import { supabase, obtenerPerfilUsuario, logoutUsuario } from '@/lib/supabase';
 
-// La interfaz ahora usa 'role'
 interface Usuario {
   id: string;
   email: string;
@@ -18,6 +18,7 @@ interface Usuario {
 export default function Navbar() {
   const router = useRouter();
   const { cantidadTotal } = useCarrito();
+  const { cantidadFavoritos } = useFavoritos();
   const [usuario, setUsuario] = useState<Usuario | null>(null);
   const [loading, setLoading] = useState(true);
   const [abrirMenu, setAbrirMenu] = useState(false);
@@ -125,6 +126,15 @@ export default function Navbar() {
               <Search className="w-5 h-5" />
             </button>
 
+            <Link href="/favoritos" className="p-2 text-white hover:bg-red-900/20 rounded-lg transition-colors relative">
+              <Heart className="w-5 h-5" />
+              {cantidadFavoritos > 0 && (
+                <span className="absolute -top-1 -right-1 bg-red-600 text-xs w-5 h-5 rounded-full flex items-center justify-center">
+                  {cantidadFavoritos}
+                </span>
+              )}
+            </Link>
+
             <Link href="/carrito" className="p-2 text-white hover:bg-red-900/20 rounded-lg transition-colors relative">
               <ShoppingCart className="w-5 h-5" />
               {cantidadTotal > 0 && (
@@ -165,7 +175,14 @@ export default function Navbar() {
                         >
                           Mis Órdenes
                         </Link>
-                        {/* El chequeo ahora usa 'role' */}
+                        <Link
+                          href="/favoritos"
+                          className="flex items-center gap-2 px-4 py-3 hover:bg-red-600/20 transition-colors text-white"
+                          onClick={() => setAbrirMenu(false)}
+                        >
+                          <Heart className="w-4 h-4" />
+                          Mis Favoritos
+                        </Link>
                         {usuario.role === 'admin' && (
                           <Link
                             href="/admin/dashboard"
@@ -273,7 +290,19 @@ export default function Navbar() {
                       >
                         Mis Órdenes
                       </Link>
-                      {/* El chequeo ahora usa 'role' */}
+                      <Link
+                        href="/favoritos"
+                        className="flex items-center gap-2 px-4 py-2 text-white hover:bg-red-900/20 rounded-lg transition-colors"
+                        onClick={() => setMenuMovil(false)}
+                      >
+                        <Heart className="w-4 h-4" />
+                        Mis Favoritos
+                        {cantidadFavoritos > 0 && (
+                          <span className="ml-auto bg-red-600 text-xs px-2 py-1 rounded-full">
+                            {cantidadFavoritos}
+                          </span>
+                        )}
+                      </Link>
                       {usuario.role === 'admin' && (
                         <Link
                           href="/admin/dashboard"

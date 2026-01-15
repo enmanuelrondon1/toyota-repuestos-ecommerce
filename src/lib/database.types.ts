@@ -1,4 +1,4 @@
-//src/lib/supabase.ts
+//src/lib/database.types.ts
 export type Json =
   | string
   | number
@@ -8,8 +8,6 @@ export type Json =
   | Json[];
 
 export type Database = {
-  // Allows to automatically instantiate createClient with right options
-  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
     PostgrestVersion: "14.1";
   };
@@ -95,6 +93,35 @@ export type Database = {
           nombre?: string;
         };
         Relationships: [];
+      };
+      favoritos: {
+        Row: {
+          created_at: string;
+          id: number;
+          producto_id: number;
+          user_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          id?: number;
+          producto_id: number;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: number;
+          producto_id?: number;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "favoritos_producto_id_fkey";
+            columns: ["producto_id"];
+            isOneToOne: false;
+            referencedRelation: "productos";
+            referencedColumns: ["id"];
+          }
+        ];
       };
       orden_items: {
         Row: {
@@ -201,7 +228,7 @@ export type Database = {
           descripcion?: string | null;
           id?: number;
           imagen?: string | null;
-          imagenes_adicionales?: string[] | null
+          imagenes_adicionales?: string[] | null;
           nombre: string;
           precio: number;
           stock?: number;
@@ -214,7 +241,7 @@ export type Database = {
           descripcion?: string | null;
           id?: number;
           imagen?: string | null;
-          imagenes_adicionales?: string[] | null
+          imagenes_adicionales?: string[] | null;
           nombre?: string;
           precio?: number;
           stock?: number;

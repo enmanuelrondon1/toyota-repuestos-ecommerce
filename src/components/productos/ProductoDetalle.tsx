@@ -1,3 +1,4 @@
+//src/components/productos/ProductoDetalle.tsx
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -20,6 +21,7 @@ import {
 import { supabase } from '@/lib/supabase';
 import { Database } from '@/lib/database.types';
 import { useCarrito } from '@/context/CarritoContext';
+import { useFavoritos } from '@/context/FavoritosContext';
 import { toast } from 'sonner';
 
 type Producto = Database['public']['Tables']['productos']['Row'];
@@ -37,9 +39,9 @@ export default function ProductoDetalle({ id }: ProductoDetalleProps) {
   const [imagenes, setImagenes] = useState<string[]>([]);
   const [indiceImagen, setIndiceImagen] = useState(0);
   const [mostrarZoom, setMostrarZoom] = useState(false);
-  const [favorito, setFavorito] = useState(false);
 
   const { agregarAlCarrito } = useCarrito();
+  const { esFavorito, toggleFavorito } = useFavoritos();
 
   useEffect(() => {
     cargarProducto();
@@ -70,7 +72,6 @@ export default function ProductoDetalle({ id }: ProductoDetalleProps) {
 
       setProducto(productoData);
 
-      // Construir array de imágenes (principal + adicionales)
       const todasLasImagenes = [
         productoData.imagen || 'https://images.unsplash.com/photo-1486262715619-67b85e0b08d3?w=800'
       ];
@@ -85,7 +86,6 @@ export default function ProductoDetalle({ id }: ProductoDetalleProps) {
       setImagenes(todasLasImagenes);
       setImagenPrincipal(todasLasImagenes[0]);
 
-      // Cargar productos relacionados
       const { data: relacionados } = await supabase
         .from('productos')
         .select('*')
@@ -105,6 +105,12 @@ export default function ProductoDetalle({ id }: ProductoDetalleProps) {
     if (producto) {
       agregarAlCarrito(producto, cantidad);
       toast.success(`${cantidad} ${cantidad === 1 ? 'producto agregado' : 'productos agregados'} al carrito`);
+    }
+  };
+
+  const handleToggleFavorito = () => {
+    if (producto) {
+      toggleFavorito(producto);
     }
   };
 
@@ -150,11 +156,6 @@ export default function ProductoDetalle({ id }: ProductoDetalleProps) {
     }
   };
 
-  const toggleFavorito = () => {
-    setFavorito(!favorito);
-    toast.success(favorito ? 'Removido de favoritos' : 'Agregado a favoritos');
-  };
-
   if (loading) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-gray-900 via-red-950 to-black flex items-center justify-center">
@@ -179,6 +180,7 @@ export default function ProductoDetalle({ id }: ProductoDetalleProps) {
 
   const stockDisponible = producto.stock > 0;
   const stockBajo = producto.stock > 0 && producto.stock <= 5;
+  const esFavoritoActual = esFavorito(producto.id);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-900 via-red-950 to-black text-white">
@@ -207,7 +209,6 @@ export default function ProductoDetalle({ id }: ProductoDetalleProps) {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 mb-16">
           {/* Galería de Imágenes */}
           <div className="space-y-4">
-            {/* Imagen Principal */}
             <div className="relative aspect-square bg-gray-800 rounded-2xl overflow-hidden group">
               <img
                 src={imagenPrincipal}
@@ -215,7 +216,6 @@ export default function ProductoDetalle({ id }: ProductoDetalleProps) {
                 className="w-full h-full object-cover cursor-zoom-in"
               />
               
-              {/* Botón de Zoom */}
               <button
                 onClick={() => setMostrarZoom(!mostrarZoom)}
                 className="absolute bottom-4 right-4 p-3 bg-black/50 hover:bg-black/70 rounded-lg transition-colors backdrop-blur-sm"
@@ -223,7 +223,6 @@ export default function ProductoDetalle({ id }: ProductoDetalleProps) {
                 <ZoomIn className="w-5 h-5" />
               </button>
 
-              {/* Badge de Stock */}
               <div className="absolute top-4 right-4">
                 {stockDisponible ? (
                   <div className={`px-4 py-2 rounded-lg font-bold backdrop-blur-sm ${stockBajo ? 'bg-yellow-600/80' : 'bg-green-600/80'}`}>
@@ -236,7 +235,6 @@ export default function ProductoDetalle({ id }: ProductoDetalleProps) {
                 )}
               </div>
 
-              {/* Navegación de imágenes */}
               {imagenes.length > 1 && (
                 <>
                   <button
@@ -252,7 +250,6 @@ export default function ProductoDetalle({ id }: ProductoDetalleProps) {
                     <ChevronRight className="w-6 h-6" />
                   </button>
 
-                  {/* Indicador de imágenes */}
                   <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-2 bg-black/50 px-3 py-2 rounded-full backdrop-blur-sm">
                     <span className="text-sm font-medium">{indiceImagen + 1} / {imagenes.length}</span>
                   </div>
@@ -260,7 +257,6 @@ export default function ProductoDetalle({ id }: ProductoDetalleProps) {
               )}
             </div>
 
-            {/* Miniaturas de imágenes */}
             {imagenes.length > 1 && (
               <div className="grid grid-cols-4 gap-3">
                 {imagenes.map((imagen, idx) => (
@@ -286,7 +282,6 @@ export default function ProductoDetalle({ id }: ProductoDetalleProps) {
 
           {/* Información del Producto */}
           <div className="space-y-6">
-            {/* Código y Categoría */}
             <div className="flex items-center gap-4">
               <span className="px-3 py-1 bg-red-600/20 border border-red-500/50 rounded-full text-sm">
                 {producto.codigo}
@@ -299,18 +294,15 @@ export default function ProductoDetalle({ id }: ProductoDetalleProps) {
               </Link>
             </div>
 
-            {/* Nombre */}
             <h1 className="text-4xl md:text-5xl font-bold leading-tight">
               {producto.nombre}
             </h1>
 
-            {/* Precio */}
             <div className="flex items-baseline gap-4">
               <span className="text-5xl font-bold text-red-500">${producto.precio.toFixed(2)}</span>
               <span className="text-gray-400">USD</span>
             </div>
 
-            {/* Descripción */}
             <div className="border-t border-gray-700 pt-6">
               <h3 className="text-xl font-bold mb-3">Descripción</h3>
               <p className="text-gray-300 leading-relaxed whitespace-pre-wrap">
@@ -318,7 +310,6 @@ export default function ProductoDetalle({ id }: ProductoDetalleProps) {
               </p>
             </div>
 
-            {/* Selector de Cantidad */}
             <div className="border-t border-gray-700 pt-6">
               <h3 className="text-lg font-semibold mb-3">Cantidad</h3>
               <div className="flex items-center gap-4">
@@ -345,7 +336,6 @@ export default function ProductoDetalle({ id }: ProductoDetalleProps) {
               </div>
             </div>
 
-            {/* Botones de Acción */}
             <div className="flex gap-4 pt-6">
               <button
                 onClick={handleAgregarCarrito}
@@ -356,14 +346,14 @@ export default function ProductoDetalle({ id }: ProductoDetalleProps) {
                 {stockDisponible ? 'Agregar al Carrito' : 'Sin Stock'}
               </button>
               <button
-                onClick={toggleFavorito}
+                onClick={handleToggleFavorito}
                 className={`p-4 rounded-lg transition-all ${
-                  favorito
+                  esFavoritoActual
                     ? 'bg-red-600/20 border border-red-500/50'
                     : 'bg-white/10 border border-white/20 hover:bg-white/20'
                 }`}
               >
-                <Heart className={`w-5 h-5 ${favorito ? 'fill-red-500 text-red-500' : ''}`} />
+                <Heart className={`w-5 h-5 ${esFavoritoActual ? 'fill-red-500 text-red-500' : ''}`} />
               </button>
               <button
                 onClick={handleCompartir}
@@ -373,7 +363,6 @@ export default function ProductoDetalle({ id }: ProductoDetalleProps) {
               </button>
             </div>
 
-            {/* Características */}
             <div className="border-t border-gray-700 pt-6 grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="flex items-center gap-3 p-4 bg-white/5 rounded-lg hover:bg-white/10 transition-colors">
                 <Shield className="w-6 h-6 text-red-500 flex-shrink-0" />
