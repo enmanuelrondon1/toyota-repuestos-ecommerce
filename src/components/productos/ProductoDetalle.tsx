@@ -1,13 +1,14 @@
-//src/components/productos/ProductoDetalle.tsx
-'use client';
+//src/components/productos/ProductoDetalle.tsx - OPTIMIZADO
+"use client";
 
-import { useState, useEffect } from 'react';
-import Link from 'next/link';
-import { 
-  ArrowLeft, 
-  Plus, 
-  Minus, 
-  ShoppingCart, 
+import { useState, useEffect, useCallback, useMemo } from "react";
+import Link from "next/link";
+import Image from "next/image";
+import {
+  ArrowLeft,
+  Plus,
+  Minus,
+  ShoppingCart,
   Heart,
   Share2,
   Package,
@@ -16,15 +17,15 @@ import {
   CheckCircle,
   ChevronLeft,
   ChevronRight,
-  ZoomIn
-} from 'lucide-react';
-import { supabase } from '@/lib/supabase';
-import { Database } from '@/lib/database.types';
-import { useCarrito } from '@/context/CarritoContext';
-import { useFavoritos } from '@/context/FavoritosContext';
-import { toast } from 'sonner';
+  ZoomIn,
+} from "lucide-react";
+import { supabase } from "@/lib/supabase";
+import { Database } from "@/lib/database.types";
+import { useCarrito } from "@/context/CarritoContext";
+import { useFavoritos } from "@/context/FavoritosContext";
+import { toast } from "sonner";
 
-type Producto = Database['public']['Tables']['productos']['Row'];
+type Producto = Database["public"]["Tables"]["productos"]["Row"];
 
 interface ProductoDetalleProps {
   id: string;
@@ -35,8 +36,6 @@ export default function ProductoDetalle({ id }: ProductoDetalleProps) {
   const [productosRelacionados, setProductosRelacionados] = useState<Producto[]>([]);
   const [loading, setLoading] = useState(true);
   const [cantidad, setCantidad] = useState(1);
-  const [imagenPrincipal, setImagenPrincipal] = useState('');
-  const [imagenes, setImagenes] = useState<string[]>([]);
   const [indiceImagen, setIndiceImagen] = useState(0);
   const [mostrarZoom, setMostrarZoom] = useState(false);
 
@@ -47,103 +46,118 @@ export default function ProductoDetalle({ id }: ProductoDetalleProps) {
     cargarProducto();
   }, [id]);
 
+  // OPTIMIZACIÓN 1: Cargar producto y relacionados en paralelo con campos específicos
   const cargarProducto = async () => {
     try {
       setLoading(true);
-
       const numericId = parseInt(id, 10);
 
       if (isNaN(numericId)) {
-        console.error('ID de producto no válido:', id);
+        console.error("ID de producto no válido:", id);
         setLoading(false);
         return;
       }
 
-      const { data: productoData, error: productoError } = await supabase
-        .from('productos')
-        .select('*')
-        .eq('id', numericId)
-        .single();
+      // Cargar producto y relacionados en paralelo
+      const [productoResponse, relacionadosResponse] = await Promise.all([
+        supabase
+          .from("productos")
+          .select("*")
+          .eq("id", numericId)
+          .single(),
+        
+        // Cargar relacionados con todos los campos para mantener el tipo Producto
+        supabase
+          .from("productos")
+          .select("*")
+          .neq("id", numericId)
+          .limit(4)
+      ]);
 
-      if (productoError || !productoData) {
-        console.error('Error cargando producto:', productoError);
+      if (productoResponse.error || !productoResponse.data) {
+        console.error("Error cargando producto:", productoResponse.error);
+        toast.error("Producto no encontrado");
         return;
       }
 
-      setProducto(productoData);
+      setProducto(productoResponse.data);
 
-      const todasLasImagenes = [
-        productoData.imagen || 'https://images.unsplash.com/photo-1486262715619-67b85e0b08d3?w=800'
-      ];
-
-      if (productoData.imagenes_adicionales && Array.isArray(productoData.imagenes_adicionales)) {
-        const imagenesAdicionales = productoData.imagenes_adicionales.filter(
-          (img): img is string => typeof img === 'string' && img.length > 0
-        );
-        todasLasImagenes.push(...imagenesAdicionales);
+      // Filtrar relacionados por categoría después de cargarlos
+      if (relacionadosResponse.data) {
+        const relacionadosFiltrados = relacionadosResponse.data
+          .filter(p => p.categoria === productoResponse.data.categoria)
+          .slice(0, 4);
+        setProductosRelacionados(relacionadosFiltrados);
       }
-
-      setImagenes(todasLasImagenes);
-      setImagenPrincipal(todasLasImagenes[0]);
-
-      const { data: relacionados } = await supabase
-        .from('productos')
-        .select('*')
-        .eq('categoria', productoData.categoria)
-        .neq('id', numericId)
-        .limit(4);
-
-      setProductosRelacionados(relacionados || []);
     } catch (error) {
-      console.error('Error:', error);
+      console.error("Error:", error);
+      toast.error("Error al cargar el producto");
     } finally {
       setLoading(false);
     }
   };
 
-  const handleAgregarCarrito = () => {
+  // OPTIMIZACIÓN 2: Memoizar array de imágenes
+  const imagenes = useMemo(() => {
+    if (!producto) return [];
+    
+    const todasLasImagenes = [
+      producto.imagen || "https://images.unsplash.com/photo-1486262715619-67b85e0b08d3?w=800",
+    ];
+
+    if (producto.imagenes_adicionales && Array.isArray(producto.imagenes_adicionales)) {
+      const imagenesAdicionales = producto.imagenes_adicionales.filter(
+        (img): img is string => typeof img === "string" && img.length > 0
+      );
+      todasLasImagenes.push(...imagenesAdicionales);
+    }
+
+    return todasLasImagenes;
+  }, [producto]);
+
+  const imagenPrincipal = imagenes[indiceImagen] || imagenes[0];
+
+  // OPTIMIZACIÓN 3: useCallback para handlers
+  const handleAgregarCarrito = useCallback(() => {
     if (producto) {
       agregarAlCarrito(producto, cantidad);
-      toast.success(`${cantidad} ${cantidad === 1 ? 'producto agregado' : 'productos agregados'} al carrito`);
+      toast.success(
+        `${cantidad} ${cantidad === 1 ? "producto agregado" : "productos agregados"} al carrito`
+      );
     }
-  };
+  }, [producto, cantidad, agregarAlCarrito]);
 
-  const handleToggleFavorito = () => {
+  const handleToggleFavorito = useCallback(() => {
     if (producto) {
       toggleFavorito(producto);
     }
-  };
+  }, [producto, toggleFavorito]);
 
-  const incrementarCantidad = () => {
+  const incrementarCantidad = useCallback(() => {
     if (producto && cantidad < producto.stock) {
-      setCantidad(cantidad + 1);
+      setCantidad(prev => prev + 1);
     }
-  };
+  }, [producto, cantidad]);
 
-  const decrementarCantidad = () => {
-    if (cantidad > 1) {
-      setCantidad(cantidad - 1);
-    }
-  };
+  const decrementarCantidad = useCallback(() => {
+    setCantidad(prev => Math.max(1, prev - 1));
+  }, []);
 
-  const cambiarImagen = (nuevoIndice: number) => {
+  const cambiarImagen = useCallback((nuevoIndice: number) => {
     if (nuevoIndice >= 0 && nuevoIndice < imagenes.length) {
       setIndiceImagen(nuevoIndice);
-      setImagenPrincipal(imagenes[nuevoIndice]);
     }
-  };
+  }, [imagenes.length]);
 
-  const siguienteImagen = () => {
-    const nuevoIndice = (indiceImagen + 1) % imagenes.length;
-    cambiarImagen(nuevoIndice);
-  };
+  const siguienteImagen = useCallback(() => {
+    setIndiceImagen(prev => (prev + 1) % imagenes.length);
+  }, [imagenes.length]);
 
-  const imagenAnterior = () => {
-    const nuevoIndice = (indiceImagen - 1 + imagenes.length) % imagenes.length;
-    cambiarImagen(nuevoIndice);
-  };
+  const imagenAnterior = useCallback(() => {
+    setIndiceImagen(prev => (prev - 1 + imagenes.length) % imagenes.length);
+  }, [imagenes.length]);
 
-  const handleCompartir = () => {
+  const handleCompartir = useCallback(() => {
     if (navigator.share) {
       navigator.share({
         title: producto?.nombre,
@@ -152,14 +166,16 @@ export default function ProductoDetalle({ id }: ProductoDetalleProps) {
       });
     } else {
       navigator.clipboard.writeText(window.location.href);
-      toast.success('Enlace copiado al portapapeles');
+      toast.success("Enlace copiado al portapapeles");
     }
-  };
+  }, [producto]);
 
   if (loading) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-gray-900 via-red-950 to-black flex items-center justify-center">
-        <div className="text-white text-xl">Cargando producto...</div>
+        <div className="animate-pulse">
+          <div className="text-white text-xl">Cargando producto...</div>
+        </div>
       </div>
     );
   }
@@ -168,8 +184,13 @@ export default function ProductoDetalle({ id }: ProductoDetalleProps) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-gray-900 via-red-950 to-black flex items-center justify-center">
         <div className="text-center">
-          <h1 className="text-4xl font-bold text-white mb-4">Producto no encontrado</h1>
-          <Link href="/productos" className="text-red-400 hover:text-red-300 inline-flex items-center gap-2">
+          <h1 className="text-4xl font-bold text-white mb-4">
+            Producto no encontrado
+          </h1>
+          <Link
+            href="/productos"
+            className="text-red-400 hover:text-red-300 inline-flex items-center gap-2"
+          >
             <ArrowLeft className="w-4 h-4" />
             Volver a productos
           </Link>
@@ -196,7 +217,7 @@ export default function ProductoDetalle({ id }: ProductoDetalleProps) {
           </Link>
           <span className="text-gray-600">/</span>
           <Link 
-            href={`/categorias/${producto.categoria.toLowerCase().replace(/\s/g, '-').normalize('NFD').replace(/[\u0300-\u036f]/g, '')}`} 
+            href={`/categorias/${producto.categoria.toLowerCase().replace(/\s/g, "-").normalize("NFD").replace(/[\u0300-\u036f]/g, "")}`}
             className="text-gray-400 hover:text-red-400 transition-colors"
           >
             {producto.categoria}
@@ -210,23 +231,28 @@ export default function ProductoDetalle({ id }: ProductoDetalleProps) {
           {/* Galería de Imágenes */}
           <div className="space-y-4">
             <div className="relative aspect-square bg-gray-800 rounded-2xl overflow-hidden group">
-              <img
+              {/* OPTIMIZACIÓN 4: Next/Image con priority para imagen principal */}
+              <Image
                 src={imagenPrincipal}
                 alt={producto.nombre}
-                className="w-full h-full object-cover cursor-zoom-in"
+                fill
+                sizes="(max-width: 1024px) 100vw, 50vw"
+                className="object-cover cursor-zoom-in"
+                priority={indiceImagen === 0}
+                quality={85}
               />
-              
+
               <button
                 onClick={() => setMostrarZoom(!mostrarZoom)}
-                className="absolute bottom-4 right-4 p-3 bg-black/50 hover:bg-black/70 rounded-lg transition-colors backdrop-blur-sm"
+                className="absolute bottom-4 right-4 p-3 bg-black/50 hover:bg-black/70 rounded-lg transition-colors backdrop-blur-sm z-10"
               >
                 <ZoomIn className="w-5 h-5" />
               </button>
 
-              <div className="absolute top-4 right-4">
+              <div className="absolute top-4 right-4 z-10">
                 {stockDisponible ? (
-                  <div className={`px-4 py-2 rounded-lg font-bold backdrop-blur-sm ${stockBajo ? 'bg-yellow-600/80' : 'bg-green-600/80'}`}>
-                    {stockBajo ? `Solo ${producto.stock} disponibles` : 'En Stock'}
+                  <div className={`px-4 py-2 rounded-lg font-bold backdrop-blur-sm ${stockBajo ? "bg-yellow-600/80" : "bg-green-600/80"}`}>
+                    {stockBajo ? `Solo ${producto.stock} disponibles` : "En Stock"}
                   </div>
                 ) : (
                   <div className="px-4 py-2 bg-red-600/80 rounded-lg font-bold backdrop-blur-sm">
@@ -250,29 +276,35 @@ export default function ProductoDetalle({ id }: ProductoDetalleProps) {
                     <ChevronRight className="w-6 h-6" />
                   </button>
 
-                  <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-2 bg-black/50 px-3 py-2 rounded-full backdrop-blur-sm">
-                    <span className="text-sm font-medium">{indiceImagen + 1} / {imagenes.length}</span>
+                  <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-2 bg-black/50 px-3 py-2 rounded-full backdrop-blur-sm z-10">
+                    <span className="text-sm font-medium">
+                      {indiceImagen + 1} / {imagenes.length}
+                    </span>
                   </div>
                 </>
               )}
             </div>
 
+            {/* Miniaturas */}
             {imagenes.length > 1 && (
               <div className="grid grid-cols-4 gap-3">
                 {imagenes.map((imagen, idx) => (
                   <button
                     key={idx}
                     onClick={() => cambiarImagen(idx)}
-                    className={`aspect-square rounded-lg overflow-hidden border-2 transition-all ${
+                    className={`relative aspect-square rounded-lg overflow-hidden border-2 transition-all ${
                       idx === indiceImagen
-                        ? 'border-red-500 ring-2 ring-red-500/50'
-                        : 'border-gray-700 hover:border-gray-600'
+                        ? "border-red-500 ring-2 ring-red-500/50"
+                        : "border-gray-700 hover:border-gray-600"
                     }`}
                   >
-                    <img
+                    <Image
                       src={imagen}
                       alt={`${producto.nombre} ${idx + 1}`}
-                      className="w-full h-full object-cover"
+                      fill
+                      sizes="(max-width: 1024px) 25vw, 12.5vw"
+                      className="object-cover"
+                      loading="lazy"
                     />
                   </button>
                 ))}
@@ -286,8 +318,8 @@ export default function ProductoDetalle({ id }: ProductoDetalleProps) {
               <span className="px-3 py-1 bg-red-600/20 border border-red-500/50 rounded-full text-sm">
                 {producto.codigo}
               </span>
-              <Link 
-                href={`/categorias/${producto.categoria.toLowerCase().replace(/\s/g, '-').normalize('NFD').replace(/[\u0300-\u036f]/g, '')}`}
+              <Link
+                href={`/categorias/${producto.categoria.toLowerCase().replace(/\s/g, "-").normalize("NFD").replace(/[\u0300-\u036f]/g, "")}`}
                 className="px-3 py-1 bg-white/10 border border-white/20 rounded-full text-sm hover:bg-white/20 transition-colors"
               >
                 {producto.categoria}
@@ -299,14 +331,16 @@ export default function ProductoDetalle({ id }: ProductoDetalleProps) {
             </h1>
 
             <div className="flex items-baseline gap-4">
-              <span className="text-5xl font-bold text-red-500">${producto.precio.toFixed(2)}</span>
+              <span className="text-5xl font-bold text-red-500">
+                ${producto.precio.toFixed(2)}
+              </span>
               <span className="text-gray-400">USD</span>
             </div>
 
             <div className="border-t border-gray-700 pt-6">
               <h3 className="text-xl font-bold mb-3">Descripción</h3>
               <p className="text-gray-300 leading-relaxed whitespace-pre-wrap">
-                {producto.descripcion || 'Repuesto original Toyota de alta calidad.'}
+                {producto.descripcion || "Repuesto original Toyota de alta calidad."}
               </p>
             </div>
 
@@ -330,9 +364,7 @@ export default function ProductoDetalle({ id }: ProductoDetalleProps) {
                     <Plus className="w-5 h-5" />
                   </button>
                 </div>
-                <span className="text-gray-400">
-                  {producto.stock} disponibles
-                </span>
+                <span className="text-gray-400">{producto.stock} disponibles</span>
               </div>
             </div>
 
@@ -343,17 +375,17 @@ export default function ProductoDetalle({ id }: ProductoDetalleProps) {
                 className="flex-1 py-4 bg-gradient-to-r from-red-600 to-red-700 rounded-lg font-bold hover:from-red-700 hover:to-red-800 transition-all transform hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none flex items-center justify-center gap-2"
               >
                 <ShoppingCart className="w-5 h-5" />
-                {stockDisponible ? 'Agregar al Carrito' : 'Sin Stock'}
+                {stockDisponible ? "Agregar al Carrito" : "Sin Stock"}
               </button>
               <button
                 onClick={handleToggleFavorito}
                 className={`p-4 rounded-lg transition-all ${
                   esFavoritoActual
-                    ? 'bg-red-600/20 border border-red-500/50'
-                    : 'bg-white/10 border border-white/20 hover:bg-white/20'
+                    ? "bg-red-600/20 border border-red-500/50"
+                    : "bg-white/10 border border-white/20 hover:bg-white/20"
                 }`}
               >
-                <Heart className={`w-5 h-5 ${esFavoritoActual ? 'fill-red-500 text-red-500' : ''}`} />
+                <Heart className={`w-5 h-5 ${esFavoritoActual ? "fill-red-500 text-red-500" : ""}`} />
               </button>
               <button
                 onClick={handleCompartir}
@@ -410,17 +442,22 @@ export default function ProductoDetalle({ id }: ProductoDetalleProps) {
                   className="bg-gradient-to-br from-gray-800/50 to-gray-900/50 rounded-xl border border-gray-700/50 hover:border-red-500/50 transition-all overflow-hidden group"
                 >
                   <div className="relative h-48 overflow-hidden bg-gray-800">
-                    <img
-                      src={relacionado.imagen || 'https://images.unsplash.com/photo-1486262715619-67b85e0b08d3?w=400'}
+                    <Image
+                      src={relacionado.imagen || "https://images.unsplash.com/photo-1486262715619-67b85e0b08d3?w=400"}
                       alt={relacionado.nombre}
-                      className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300"
+                      fill
+                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+                      className="object-cover group-hover:scale-110 transition-transform duration-300"
+                      loading="lazy"
                     />
                   </div>
                   <div className="p-4 space-y-2">
                     <h3 className="font-bold line-clamp-2">{relacionado.nombre}</h3>
                     <p className="text-sm text-gray-400">{relacionado.codigo}</p>
                     <div className="flex items-center justify-between">
-                      <span className="text-2xl font-bold text-red-500">${relacionado.precio.toFixed(2)}</span>
+                      <span className="text-2xl font-bold text-red-500">
+                        ${relacionado.precio.toFixed(2)}
+                      </span>
                       <span className="text-sm text-gray-400">Stock: {relacionado.stock}</span>
                     </div>
                   </div>

@@ -1,13 +1,24 @@
 //src/components/Navbar.tsx
-'use client';
+"use client";
 
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { Search, ShoppingCart, User, Wrench, LogOut, ChevronDown, Menu, X, Shield, Heart } from 'lucide-react';
-import { useState, useEffect } from 'react';
-import { useCarrito } from '@/context/CarritoContext';
-import { useFavoritos } from '@/context/FavoritosContext';
-import { supabase, obtenerPerfilUsuario, logoutUsuario } from '@/lib/supabase';
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  Search,
+  ShoppingCart,
+  User,
+  Wrench,
+  LogOut,
+  ChevronDown,
+  Menu,
+  X,
+  Shield,
+  Heart,
+} from "lucide-react";
+import { useState, useEffect } from "react";
+import { useCarrito } from "@/context/CarritoContext";
+import { useFavoritos } from "@/context/FavoritosContext";
+import { supabase, obtenerPerfilUsuario, logoutUsuario } from "@/lib/supabase";
 
 interface Usuario {
   id: string;
@@ -23,20 +34,21 @@ export default function Navbar() {
   const [loading, setLoading] = useState(true);
   const [abrirMenu, setAbrirMenu] = useState(false);
   const [menuMovil, setMenuMovil] = useState(false);
-  const [categoriasAbierto, setCategoriasAbierto] = useState(false);
 
   const categorias = [
-    { nombre: 'Motor', slug: 'motor' },
-    { nombre: 'Frenos', slug: 'frenos' },
-    { nombre: 'Sistema Eléctrico', slug: 'sistema-electrico' },
-    { nombre: 'Transmisión', slug: 'transmision' },
-    { nombre: 'Suspensión', slug: 'suspension' },
+    { nombre: "Motor", slug: "motor" },
+    { nombre: "Frenos", slug: "frenos" },
+    { nombre: "Sistema Eléctrico", slug: "sistema-electrico" },
+    { nombre: "Transmisión", slug: "transmision" },
+    { nombre: "Suspensión", slug: "suspension" },
   ];
 
   useEffect(() => {
     verificarUsuario();
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event, session) => {
       verificarUsuario();
     });
 
@@ -48,7 +60,7 @@ export default function Navbar() {
       const perfil = await obtenerPerfilUsuario();
       setUsuario(perfil as Usuario | null);
     } catch (error) {
-      console.error('Error verificando usuario:', error);
+      console.error("Error verificando usuario:", error);
       setUsuario(null);
     } finally {
       setLoading(false);
@@ -58,15 +70,15 @@ export default function Navbar() {
   const handleLogout = async () => {
     try {
       await logoutUsuario();
-      
-      document.cookie = 'sb-access-token=; path=/; max-age=0';
-      document.cookie = 'sb-refresh-token=; path=/; max-age=0';
-      
+
+      document.cookie = "sb-access-token=; path=/; max-age=0";
+      document.cookie = "sb-refresh-token=; path=/; max-age=0";
+
       setUsuario(null);
-      router.push('/');
+      router.push("/");
       setAbrirMenu(false);
     } catch (error) {
-      console.error('Error cerrando sesión:', error);
+      console.error("Error cerrando sesión:", error);
     }
   };
 
@@ -86,36 +98,36 @@ export default function Navbar() {
 
           {/* Links Desktop */}
           <div className="hidden md:flex items-center space-x-8">
-            <Link href="/productos" className="text-white hover:text-red-400 transition-colors">
+            <Link
+              href="/productos"
+              className="text-white hover:text-red-400 transition-colors"
+            >
               Productos
             </Link>
-            
-            <div 
-              className="relative"
-              onMouseEnter={() => setCategoriasAbierto(true)}
-              onMouseLeave={() => setCategoriasAbierto(false)}
-            >
+
+            <div className="relative group">
               <button className="text-white hover:text-red-400 transition-colors flex items-center gap-1">
                 Categorías
                 <ChevronDown className="w-4 h-4" />
               </button>
-              
-              {categoriasAbierto && (
-                <div className="absolute top-full left-0 mt-2 w-56 bg-gray-900/95 backdrop-blur-lg border border-gray-700 rounded-lg shadow-xl overflow-hidden">
-                  {categorias.map((categoria) => (
-                    <Link
-                      key={categoria.slug}
-                      href={`/categorias/${categoria.slug}`}
-                      className="block px-4 py-3 text-white hover:bg-red-600/20 hover:text-red-400 transition-colors border-b border-gray-800 last:border-0"
-                    >
-                      {categoria.nombre}
-                    </Link>
-                  ))}
-                </div>
-              )}
+
+              <div className="absolute top-full left-0 mt-0 w-56 bg-gray-900/95 backdrop-blur-lg border border-gray-700 rounded-lg shadow-xl overflow-hidden opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 pointer-events-none group-hover:pointer-events-auto">
+                {categorias.map((categoria) => (
+                  <Link
+                    key={categoria.slug}
+                    href={`/categorias/${categoria.slug}`}
+                    className="block px-4 py-3 text-white hover:bg-red-600/20 hover:text-red-400 transition-colors border-b border-gray-800 last:border-0"
+                  >
+                    {categoria.nombre}
+                  </Link>
+                ))}
+              </div>
             </div>
 
-            <Link href="/#nosotros" className="text-white hover:text-red-400 transition-colors">
+            <Link
+              href="/#nosotros"
+              className="text-white hover:text-red-400 transition-colors"
+            >
               Nosotros
             </Link>
           </div>
@@ -126,7 +138,10 @@ export default function Navbar() {
               <Search className="w-5 h-5" />
             </button>
 
-            <Link href="/favoritos" className="p-2 text-white hover:bg-red-900/20 rounded-lg transition-colors relative">
+            <Link
+              href="/favoritos"
+              className="p-2 text-white hover:bg-red-900/20 rounded-lg transition-colors relative"
+            >
               <Heart className="w-5 h-5" />
               {cantidadFavoritos > 0 && (
                 <span className="absolute -top-1 -right-1 bg-red-600 text-xs w-5 h-5 rounded-full flex items-center justify-center">
@@ -135,7 +150,10 @@ export default function Navbar() {
               )}
             </Link>
 
-            <Link href="/carrito" className="p-2 text-white hover:bg-red-900/20 rounded-lg transition-colors relative">
+            <Link
+              href="/carrito"
+              className="p-2 text-white hover:bg-red-900/20 rounded-lg transition-colors relative"
+            >
               <ShoppingCart className="w-5 h-5" />
               {cantidadTotal > 0 && (
                 <span className="absolute -top-1 -right-1 bg-red-600 text-xs w-5 h-5 rounded-full flex items-center justify-center">
@@ -158,8 +176,12 @@ export default function Navbar() {
                     {usuario ? (
                       <>
                         <div className="px-4 py-3 border-b border-gray-700">
-                          <p className="text-sm text-gray-400">Conectado como:</p>
-                          <p className="text-white font-semibold truncate">{usuario.email}</p>
+                          <p className="text-sm text-gray-400">
+                            Conectado como:
+                          </p>
+                          <p className="text-white font-semibold truncate">
+                            {usuario.email}
+                          </p>
                         </div>
                         <Link
                           href="/perfil"
@@ -183,7 +205,7 @@ export default function Navbar() {
                           <Heart className="w-4 h-4" />
                           Mis Favoritos
                         </Link>
-                        {usuario.role === 'admin' && (
+                        {usuario.role === "admin" && (
                           <Link
                             href="/admin/dashboard"
                             className="flex items-center gap-2 px-4 py-3 hover:bg-red-600/20 transition-colors text-white"
@@ -228,7 +250,11 @@ export default function Navbar() {
               onClick={() => setMenuMovil(!menuMovil)}
               className="md:hidden p-2 text-white hover:bg-red-900/20 rounded-lg transition-colors"
             >
-              {menuMovil ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+              {menuMovil ? (
+                <X className="w-6 h-6" />
+              ) : (
+                <Menu className="w-6 h-6" />
+              )}
             </button>
           </div>
         </div>
@@ -245,7 +271,9 @@ export default function Navbar() {
               </Link>
 
               <div className="px-4 py-2">
-                <p className="text-sm font-semibold text-gray-400 mb-2">Categorías</p>
+                <p className="text-sm font-semibold text-gray-400 mb-2">
+                  Categorías
+                </p>
                 <div className="flex flex-col space-y-1 pl-2">
                   {categorias.map((categoria) => (
                     <Link
@@ -274,7 +302,9 @@ export default function Navbar() {
                     <>
                       <div className="px-4 py-3 border-t border-gray-700">
                         <p className="text-sm text-gray-400">Conectado como:</p>
-                        <p className="text-white font-semibold truncate">{usuario.email}</p>
+                        <p className="text-white font-semibold truncate">
+                          {usuario.email}
+                        </p>
                       </div>
                       <Link
                         href="/perfil"
@@ -303,7 +333,7 @@ export default function Navbar() {
                           </span>
                         )}
                       </Link>
-                      {usuario.role === 'admin' && (
+                      {usuario.role === "admin" && (
                         <Link
                           href="/admin/dashboard"
                           className="flex items-center gap-2 px-4 py-2 text-white hover:bg-red-900/20 rounded-lg transition-colors"
